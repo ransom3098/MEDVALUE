@@ -1,0 +1,46 @@
+# Local configuration, credentials and developer tools
+.env*
+.dev.vars*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.log
+*.local
+.wrangler/
+.cloudflare-tools/
+node_modules/
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ipynb_checkpoints/
+.DS_Store
+._*
+Thumbs.db
+.idea/
+.vscode/
+# Detailed extracts, databases, report cache and binary copies
+/work/
+**/raw/
+**/Raw/
+*.csv
+!/data/demo/EPD_SNOMED_209901.csv
+!/data/may-2025/vw_*.csv
+*.parquet
+*.tsv
+*.db*
+*.sqlite*
+*.pbix
+*.pbit
+*.xlsx
+*.xlsm
+*.zip
+*.bak
+.pbi/
+# Built site
+/muve/public/
+/muve/dist/
+/muve/pages/

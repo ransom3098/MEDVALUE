@@ -1,0 +1,11 @@
+{
+  "name": "medvalue-muve",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-08-20",
+  "workers_dev": true,
+  "assets": { "directory": "./public" },
+  "keep_vars": true,
+  "ratelimits": [
+    { "name": "LIMITER", "namespace_id": "51741", "simple": { "limit": 6, "period": 60 } }
+  ]
+}

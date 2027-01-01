@@ -1,0 +1,649 @@
+// Query-scoped definitions for a model with the MEDVALUE schema.
+DEFINE
+MEASURE 'Fact_Prescribing'[Total Records] =
+COUNTROWS(Fact_Prescribing)
+
+MEASURE 'Fact_Prescribing'[Total Items] =
+SUM(Fact_Prescribing[ITEMS])
+
+MEASURE 'Fact_Prescribing'[Total Tablets] =
+SUM(Fact_Prescribing[TOTAL_QUANTITY])
+
+MEASURE 'Fact_Prescribing'[Total NIC] =
+SUM(Fact_Prescribing[NIC])
+
+MEASURE 'Fact_Prescribing'[Total Actual Cost] =
+SUM(Fact_Prescribing[ACTUAL_COST])
+
+MEASURE 'Fact_Prescribing'[NIC per Item] =
+DIVIDE(
+    [Total NIC],
+    [Total Items]
+)
+
+MEASURE 'Fact_Prescribing'[Actual Cost per Item] =
+DIVIDE(
+    [Total Actual Cost],
+    [Total Items]
+)
+
+MEASURE 'Fact_Prescribing'[Cost Adjustment] =
+[Total NIC] - [Total Actual Cost]
+
+MEASURE 'Fact_Prescribing'[Cost Adjustment %] =
+DIVIDE(
+    [Cost Adjustment],
+    [Total NIC]
+)
+
+MEASURE 'Fact_Prescribing'[Tablets per Item] =
+DIVIDE(
+    [Total Tablets],
+    [Total Items]
+)
+
+MEASURE 'Fact_Prescribing'[Item Share %] =
+DIVIDE(
+    [Total Items],
+    CALCULATE(
+        [Total Items],
+        REMOVEFILTERS(Dim_Presentation)
+    )
+)
+
+MEASURE 'Fact_Prescribing'[Overview Insight] =
+VAR AllItems =
+    CALCULATE(
+        [Total Items],
+        REMOVEFILTERS(Dim_Presentation)
+    )
+
+VAR TenMg =
+    CALCULATE(
+        [Total Items],
+        REMOVEFILTERS(Dim_Presentation),
+        Dim_Presentation[BNF_PRESENTATION_CODE]
+            = "0601023AGAAABAB"
+    )
+
+VAR Unassigned =
+    CALCULATE(
+        [Total Items],
+        REMOVEFILTERS(Dim_Presentation),
+        KEEPFILTERS(
+            Fact_Prescribing[MISSING_ICB] = 1
+        )
+    )
+
+RETURN
+    IF(
+        AllItems > 0,
+
+        "Dapagliflozin 10 mg accounts for "
+        & FORMAT(
+            DIVIDE(COALESCE(TenMg, 0), AllItems),
+            "0.00%"
+        )
+        & " of prescription items. "
+        & "Unassigned items in this selection: "
+        & FORMAT(COALESCE(Unassigned, 0), "#,0"),
+
+        "No prescribing data available."
+    )
+
+MEASURE 'Fact_Prescribing'[Presentations] =
+DISTINCTCOUNT(
+    Fact_Prescribing[BNF_PRESENTATION_CODE]
+)
+
+MEASURE 'Fact_Prescribing'[Prescribing Insight] =
+VAR HighStrength =
+    CALCULATE(
+        [10mg Item Share %],
+        REMOVEFILTERS(Dim_Presentation)
+    )
+
+VAR LowStrength =
+    CALCULATE(
+        [5mg Item Share %],
+        REMOVEFILTERS(Dim_Presentation)
+    )
+
+VAR AvgTablets =
+    CALCULATE(
+        [Tablets per Item],
+        REMOVEFILTERS(Dim_Presentation)
+    )
+
+RETURN
+    IF(
+        NOT ISBLANK(AvgTablets),
+
+        "10mg presentations account for "
+        & FORMAT(HighStrength, "0.00%")
+        & " of prescription items, compared with "
+        & FORMAT(LowStrength, "0.00%")
+        & " for 5mg. Average quantity: "
+        & FORMAT(AvgTablets, "0.00")
+        & " tablets per item.",
+
+        "No prescribing data available."
+    )
+
+MEASURE 'Fact_Prescribing'[10mg Items] =
+CALCULATE(
+    [Total Items],
+    Dim_Presentation[BNF_PRESENTATION_CODE]
+        IN {
+            "0601023AGAAABAB",
+            "0601023AGBBABAB"
+        }
+)
+
+MEASURE 'Fact_Prescribing'[10mg Item Share %] =
+DIVIDE(
+    [10mg Items],
+    [Total Items]
+)
+
+MEASURE 'Fact_Prescribing'[5mg Item Share %] =
+DIVIDE(
+    CALCULATE(
+        [Total Items],
+        Dim_Presentation[BNF_PRESENTATION_CODE]
+            IN {
+                "0601023AGAAAAAA",
+                "0601023AGBBAAAA"
+            }
+    ),
+    [Total Items]
+)
+
+MEASURE 'Fact_Prescribing'[Named ICBs] =
+DISTINCTCOUNT(
+    Fact_Prescribing[ICB_CODE]
+)
+
+MEASURE 'Fact_Prescribing'[ICB Benchmark] =
+CALCULATE(
+    [NIC per Item],
+    REMOVEFILTERS(Dim_ICB)
+)
+
+MEASURE 'Fact_Prescribing'[ICB Variance £] =
+IF(
+    NOT ISBLANK([NIC per Item]),
+    [NIC per Item] - [ICB Benchmark]
+)
+
+MEASURE 'Fact_Prescribing'[ICB Variance %] =
+DIVIDE(
+    [ICB Variance £],
+    [ICB Benchmark]
+)
+
+MEASURE 'Fact_Prescribing'[Above Benchmark] =
+COALESCE(
+    COUNTROWS(
+        FILTER(
+            VALUES(Dim_ICB[ICB_CODE]),
+            [ICB Variance %] > 0.05
+        )
+    ),
+    0
+)
+
+MEASURE 'Fact_Prescribing'[Within Benchmark] =
+COALESCE(
+    COUNTROWS(
+        FILTER(
+            VALUES(Dim_ICB[ICB_CODE]),
+            NOT ISBLANK([ICB Variance %])
+                && [ICB Variance %] >= -0.05
+                && [ICB Variance %] <= 0.05
+        )
+    ),
+    0
+)
+
+MEASURE 'Fact_Prescribing'[Below Benchmark] =
+COALESCE(
+    COUNTROWS(
+        FILTER(
+            VALUES(Dim_ICB[ICB_CODE]),
+            [ICB Variance %] < -0.05
+        )
+    ),
+    0
+)
+
+MEASURE 'Fact_Prescribing'[Geographical Insight] =
+VAR Benchmark =
+    [ICB Benchmark]
+
+VAR AboveCount =
+    [Above Benchmark]
+
+VAR BelowCount =
+    [Below Benchmark]
+
+VAR WithinCount =
+    [Within Benchmark]
+
+RETURN
+    "Benchmark NIC per item is "
+    & FORMAT(Benchmark, "£0.00")
+    & ". "
+    & FORMAT(AboveCount, "0")
+    & " ICBs are above the benchmark range, "
+    & FORMAT(WithinCount, "0")
+    & " within and "
+    & FORMAT(BelowCount, "0")
+    & " below."
+
+MEASURE 'Item Growth'[Item Growth Value] =
+SELECTEDVALUE('Item Growth'[Item Growth], 5)
+
+MEASURE 'Cost Reduction'[Cost Reduction Value] =
+SELECTEDVALUE('Cost Reduction'[Cost Reduction], 10)
+
+MEASURE 'Duration Months'[Duration Months Value] =
+SELECTEDVALUE('Duration Months'[Duration Months], 12)
+
+MEASURE 'Fact_Prescribing'[Growth Rate] =
+DIVIDE(
+    [Item Growth Value],
+    100
+)
+
+MEASURE 'Fact_Prescribing'[Reduction Rate] =
+DIVIDE(
+    [Cost Reduction Value],
+    100
+)
+
+MEASURE 'Fact_Prescribing'[Baseline Cost] =
+IF(
+    HASONEVALUE(Dim_Date[YEAR_MONTH]),
+    [Total Actual Cost] * [Duration Months Value]
+)
+
+MEASURE 'Fact_Prescribing'[Volume Multiplier] =
+1 + [Growth Rate]
+
+MEASURE 'Fact_Prescribing'[Cost Multiplier] =
+1 - [Reduction Rate]
+
+MEASURE 'Fact_Prescribing'[Combined Multiplier] =
+[Volume Multiplier] * [Cost Multiplier]
+
+MEASURE 'Fact_Prescribing'[Scenario Cost] =
+[Baseline Cost] * [Combined Multiplier]
+
+MEASURE 'Fact_Prescribing'[Budget Change] =
+[Scenario Cost] - [Baseline Cost]
+
+MEASURE 'Fact_Prescribing'[Budget Impact %] =
+DIVIDE(
+    [Budget Change],
+    [Baseline Cost]
+)
+
+MEASURE 'Fact_Prescribing'[Active Scenario] =
+VAR Growth = [Item Growth Value]
+VAR Reduction = [Cost Reduction Value]
+
+RETURN
+    SWITCH(
+        TRUE(),
+        Growth = 0 && Reduction = 0, "No Change",
+        Growth = 15 && Reduction = 5, "High Demand",
+        Growth = 5 && Reduction = 10, "Combined Scenario",
+        Growth > 0 && Reduction = 0, "Increased Demand",
+        Growth = 0 && Reduction > 0, "Cost Reduction",
+        "Custom Scenario"
+    )
+
+MEASURE 'Fact_Prescribing'[Scenario Comparison] =
+VAR SelectedScenario =
+    SELECTEDVALUE(Dim_Scenario[Scenario])
+
+VAR BaseCost =
+    [Baseline Cost]
+
+RETURN
+    SWITCH(
+        SelectedScenario,
+        "No change", BaseCost,
+        "5% more items", BaseCost * 1.05,
+        "10% cost reduction", BaseCost * 0.90,
+        "Selected scenario", [Scenario Cost],
+        "High demand", BaseCost * 1.15 * 0.95,
+        BLANK()
+    )
+
+MEASURE 'Fact_Prescribing'[Budget Impact Colour] =
+SWITCH(
+    TRUE(),
+    ISBLANK([Budget Change]), "#102D49",
+    [Budget Change] < 0, "#00786E",
+    [Budget Change] > 0, "#C65D21",
+    "#102D49"
+)
+
+MEASURE 'Fact_Prescribing'[Budget Insight] =
+VAR Growth =
+    FORMAT([Growth Rate], "0%")
+
+VAR Reduction =
+    FORMAT([Reduction Rate], "0%")
+
+VAR Duration =
+    [Duration Months Value]
+
+VAR ChangeAmount =
+    FORMAT(
+        ABS([Budget Change]) / 1000000,
+        "£0.00"
+    ) & "M"
+
+VAR Impact =
+    FORMAT(
+        ABS([Budget Impact %]),
+        "0.00%"
+    )
+
+VAR Direction =
+    IF(
+        [Budget Change] < 0,
+        "decrease",
+        "increase"
+    )
+
+VAR PeriodText =
+    Duration &
+    IF(Duration = 1, " month", " months")
+
+RETURN
+    SWITCH(
+        TRUE(),
+
+        ISBLANK([Baseline Cost]),
+        "Select one baseline month.",
+
+        [Budget Change] = 0,
+        "Estimated expenditure remains unchanged over "
+            & PeriodText & ".",
+
+        "With " & Growth
+            & " item growth and "
+            & Reduction
+            & " cost reduction, expenditure is estimated to "
+            & Direction
+            & " by "
+            & ChangeAmount
+            & " ("
+            & Impact
+            & ") over "
+            & PeriodText
+            & "."
+    )
+
+MEASURE 'Fact_Prescribing'[Unidentified Records] =
+COALESCE(
+    SUM(Fact_Prescribing[IS_UNIDENTIFIED]),
+    0
+)
+
+MEASURE 'Fact_Prescribing'[Unassigned Items] =
+COALESCE(
+    CALCULATE(
+        [Total Items],
+        Fact_Prescribing[MISSING_ICB] = 1
+    ),
+    0
+)
+
+MEASURE 'Fact_Prescribing'[Assigned Items] =
+COALESCE(
+    CALCULATE(
+        [Total Items],
+        Fact_Prescribing[MISSING_ICB] = 0
+    ),
+    0
+)
+
+MEASURE 'Fact_Prescribing'[Item Gap] =
+[Total Items]
+    - [Assigned Items]
+    - [Unassigned Items]
+
+MEASURE 'Fact_Prescribing'[Missing ICB Records] =
+COALESCE(
+    SUM(Fact_Prescribing[MISSING_ICB]),
+    0
+)
+
+MEASURE 'Fact_Prescribing'[Missing Postcode Records] =
+COALESCE(
+    SUM(Fact_Prescribing[MISSING_POSTCODE]),
+    0
+)
+
+MEASURE 'Fact_Prescribing'[Quantity Exceptions] =
+COALESCE(
+    COUNTROWS(
+        FILTER(
+            Fact_Prescribing,
+            ISBLANK(Fact_Prescribing[QUANTITY])
+                || ISBLANK(Fact_Prescribing[ITEMS])
+                || ISBLANK(Fact_Prescribing[TOTAL_QUANTITY])
+                || Fact_Prescribing[QUANTITY]
+                    * Fact_Prescribing[ITEMS]
+                    <> Fact_Prescribing[TOTAL_QUANTITY]
+        )
+    ),
+    0
+)
+
+MEASURE 'Fact_Prescribing'[Blank Postcodes] =
+COALESCE(
+    COUNTROWS(
+        FILTER(
+            Fact_Prescribing,
+            LEN(
+                TRIM(
+                    COALESCE(
+                        Fact_Prescribing[POSTCODE],
+                        ""
+                    )
+                )
+            ) = 0
+        )
+    ),
+    0
+)
+
+MEASURE 'Fact_Prescribing'[Hyphen Postcodes] =
+COALESCE(
+    COUNTROWS(
+        FILTER(
+            Fact_Prescribing,
+            TRIM(Fact_Prescribing[POSTCODE]) = "-"
+        )
+    ),
+    0
+)
+
+MEASURE 'Fact_Prescribing'[Data Quality Insight] =
+VAR Coverage =
+    DIVIDE(
+        [Assigned Items],
+        [Total Items]
+    )
+
+VAR Unassigned =
+    [Unassigned Items]
+
+VAR Gap =
+    [Item Gap]
+
+VAR Exceptions =
+    [Quantity Exceptions]
+
+RETURN
+    SWITCH(
+        TRUE(),
+
+        ISBLANK([Total Records])
+            || [Total Records] = 0,
+        "No records available for this selection.",
+
+        Gap <> 0,
+        "Review required. An item reconciliation gap of "
+            & FORMAT(Gap, "#,0")
+            & " has been detected.",
+
+        Exceptions > 0,
+        "Review required. "
+            & FORMAT(Exceptions, "#,0")
+            & " quantity exceptions detected.",
+
+        FORMAT(Coverage, "0.0000%")
+            & " of prescription items are assigned to ICBs. "
+            & FORMAT(Unassigned, "#,0")
+            & " remain unassigned. All items reconcile with no quantity exceptions."
+    )
+
+MEASURE 'Fact_Prescribing'[Validation Status] =
+SWITCH(
+    TRUE(),
+    ISBLANK([Total Records])
+        || [Total Records] = 0, "No Data",
+    [Item Gap] <> 0, "Review Required",
+    [Quantity Exceptions] > 0, "Review Required",
+    "Reconciled"
+)
+
+MEASURE 'Fact_Prescribing'[Assigned ICB Count] =
+CALCULATE(
+    DISTINCTCOUNT(Fact_Prescribing[ICB_CODE]),
+    Fact_Prescribing[MISSING_ICB] = 0
+)
+
+MEASURE 'Fact_Prescribing'[Validation Insight] =
+VAR FilterApplied =
+    ISFILTERED(Dim_ICB) ||
+    ISFILTERED(Dim_Practice) ||
+    ISFILTERED(Dim_Presentation)
+
+RETURN
+IF(
+    FilterApplied,
+    "Filter test in progress | "
+        & FORMAT([Total Records], "#,0")
+        & " records | "
+        & FORMAT([Total Items], "#,0")
+        & " items | "
+        & FORMAT([Total Tablets], "#,0")
+        & " tablets.",
+    "National control totals | "
+        & FORMAT([Total Records], "#,0")
+        & " records | "
+        & FORMAT([Total Items], "#,0")
+        & " items | "
+        & FORMAT([Assigned ICB Count], "#,0")
+        & " assigned ICBs."
+)
+
+MEASURE 'Fact_Prescribing'[National QA] =
+VAR MonthKey =
+    SELECTEDVALUE(Dim_Date[YEAR_MONTH])
+
+VAR FilterTest =
+    ISFILTERED(Dim_ICB)
+    || ISFILTERED(Dim_Practice)
+    || ISFILTERED(Dim_Presentation)
+    || ISFILTERED(Fact_Prescribing)
+
+VAR ControlRows =
+    FILTER(
+        ALL(QA_National),
+        QA_National[YEAR_MONTH] = MonthKey
+    )
+
+VAR RowCountQA =
+    COUNTROWS(ControlRows)
+
+VAR RefRecords =
+    MAXX(ControlRows, QA_National[total_records])
+
+VAR RefItems =
+    MAXX(ControlRows, QA_National[total_items])
+
+VAR RefTablets =
+    MAXX(ControlRows, QA_National[total_tablets])
+
+VAR RefNIC =
+    MAXX(ControlRows, QA_National[total_nic])
+
+VAR RefActual =
+    MAXX(ControlRows, QA_National[total_actual_cost])
+
+VAR MissingSQL =
+    ISBLANK(RefRecords)
+    || ISBLANK(RefItems)
+    || ISBLANK(RefTablets)
+    || ISBLANK(RefNIC)
+    || ISBLANK(RefActual)
+
+VAR MissingBI =
+    ISBLANK([Total Records])
+    || ISBLANK([Total Items])
+    || ISBLANK([Total Tablets])
+    || ISBLANK([Total NIC])
+    || ISBLANK([Total Actual Cost])
+
+RETURN
+    SWITCH(
+        TRUE(),
+
+        ISBLANK(MonthKey),
+        "Select one reporting month",
+
+        FilterTest,
+        "Filter test in progress | Clear filters for national QA",
+
+        ISBLANK(RowCountQA) || RowCountQA = 0,
+        "REVIEW | No SQL reference data",
+
+        RowCountQA <> 1,
+        "REVIEW | Duplicate SQL reference rows",
+
+        MissingSQL,
+        "REVIEW | Incomplete SQL totals",
+
+        MissingBI,
+        "REVIEW | Incomplete Power BI totals",
+
+        [Total Records] <> RefRecords,
+        "REVIEW | Record count mismatch",
+
+        [Total Items] <> RefItems,
+        "REVIEW | Prescription item mismatch",
+
+        [Total Tablets] <> RefTablets,
+        "REVIEW | Tablet quantity mismatch",
+
+        ROUND([Total NIC], 2) <> ROUND(RefNIC, 2),
+        "REVIEW | NIC mismatch",
+
+        ROUND([Total Actual Cost], 2) <> ROUND(RefActual, 2),
+        "REVIEW | Actual cost mismatch",
+
+        "PASS | All five national totals match SQL for "
+            & MonthKey
+    )
+
+EVALUATE
+ROW("Items", [Total Items], "Tablets", [Total Tablets], "Actual cost", [Total Actual Cost])

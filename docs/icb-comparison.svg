@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="338" viewBox="0 0 1080 338" role="img" aria-labelledby="title desc">
+<title id="title">Surrey Heartlands compared with 42 Integrated Care Boards</title>
+<desc id="desc">Higher tablet quantity per item accompanies higher net ingredient cost per item. Both costs per tablet round to the same figure.</desc>
+<rect width="1080" height="338" rx="18" fill="#f3f7fb"/>
+<g font-family="Arial,Helvetica,sans-serif" fill="#122f47">
+<text x="38" y="45" font-size="17" font-weight="bold" fill="#00615d" letter-spacing="2">DAPAGLIFLOZIN  /  MAY 2025</text>
+<text x="38" y="91" font-size="31" font-weight="bold">Surrey Heartlands and the 42-board average</text>
+<circle cx="46" cy="130" r="8" fill="#0766b2"/><text x="64" y="136" font-size="19">Surrey Heartlands</text>
+<circle cx="278" cy="130" r="8" fill="#007568"/><text x="296" y="136" font-size="19">Weighted average across all boards</text>
+<path d="M370 170V300 M717 170V300" stroke="#cbd7e1"/>
+<text x="38" y="191" font-size="21" font-weight="bold">Tablets per item</text>
+<rect x="38" y="214" width="196.00" height="24" rx="4" fill="#0766b2"/>
+<text x="246" y="234" font-size="21">37.62</text>
+<rect x="38" y="263" width="151.65" height="24" rx="4" fill="#007568"/>
+<text x="246" y="283" font-size="21">29.11</text>
+<text x="384" y="191" font-size="21" font-weight="bold">NIC per item</text>
+<rect x="384" y="214" width="196.00" height="24" rx="4" fill="#0766b2"/>
+<text x="592" y="234" font-size="21">£49.16</text>
+<rect x="384" y="263" width="151.65" height="24" rx="4" fill="#007568"/>
+<text x="592" y="283" font-size="21">£38.03</text>
+<text x="730" y="191" font-size="21" font-weight="bold">NIC per tablet</text>
+<rect x="730" y="214" width="196.00" height="24" rx="4" fill="#0766b2"/>
+<text x="938" y="234" font-size="21">£1.3068</text>
+<rect x="730" y="263" width="196.00" height="24" rx="4" fill="#007568"/>
+<text x="938" y="283" font-size="21">£1.3068</text>
+</g></svg>

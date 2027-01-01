@@ -1,0 +1,64 @@
+{
+  "name": "MEDVALUE V1 • 4K UHD",
+  "dataColors": [
+    "#005EB8",
+    "#00786E",
+    "#6246A2",
+    "#B74E0C",
+    "#006982",
+    "#A93F67",
+    "#53677D",
+    "#956008"
+  ],
+  "background": "#FFFFFF",
+  "foreground": "#122E46",
+  "tableAccent": "#005EB8",
+  "good": "#00786E",
+  "neutral": "#956008",
+  "bad": "#AC3148",
+  "textClasses": {
+    "callout": {
+      "fontSize": 60,
+      "fontFace": "Segoe UI Semibold",
+      "color": "#102D49"
+    },
+    "title": {
+      "fontSize": 39,
+      "fontFace": "Segoe UI Semibold",
+      "color": "#102D49"
+    },
+    "header": {
+      "fontSize": 33,
+      "fontFace": "Segoe UI Semibold",
+      "color": "#143D59"
+    },
+    "label": {
+      "fontSize": 30,
+      "fontFace": "Segoe UI",
+      "color": "#354F65"
+    }
+  },
+  "visualStyles": {
+    "page": {
+      "*": {
+        "pageSize": [
+          {
+            "pageSizeTypes": "Custom",
+            "pageSizeWidth": 3840,
+            "pageSizeHeight": 2160
+          }
+        ],
+        "background": [
+          {
+            "color": {
+              "solid": {
+                "color": "#F3F6F9"
+              }
+            },
+            "transparency": 0
+          }
+        ]
+      }
+    }
+  }
+}
