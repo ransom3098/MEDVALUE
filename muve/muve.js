@@ -174,9 +174,9 @@ async function send(t){
   const web=$('web').getAttribute('aria-pressed')==='true';
   if(web)webMode(false);
   const engine=$('engine').value;
-  const ranking=!web&&(engine==='local'||engine==='auto')&&spendingRank(t);
-  if(ranking||(!online()&&!web)){
-   const result=ranking||ask(t,view);
+  const direct=!web&&(engine==='local'||engine==='auto')&&(reportDefinition(t)||spendingRank(t));
+  if(direct||(!online()&&!web)){
+   const result=direct||ask(t,view);
    await new Promise(resolve=>setTimeout(resolve,115));
    if(ctl.signal.aborted){if(request===ctl)$('input').value=t;return}
    if(t.length>300){

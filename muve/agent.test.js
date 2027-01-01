@@ -276,3 +276,60 @@ test('Cursor gesture recognises both directions and rejects straight lines, part
  assert(!circle(path(.6)));assert(!circle(path(1,5)));assert(!circle(path(1,35,80)));
  assert(!circle(path().map((p,i)=>({...p,x:2*i,y:3*i}))));
 });
+
+test('Auto answers the NIC suggestion locally even with an incorrect earlier turn',async t=>{
+ const outbound=t.mock.method(global,'fetch',async()=>replyText('Network interface card'));
+ const worker=(await import('./worker.mjs')).default;
+ const origin='https://sample.workers.dev';
+ const env={NVIDIA_API_KEY:all.nvidia,OPENROUTER_API_KEY:all.openrouter,LANGSEARCH_API_KEY:all.langsearch,LIMITER:{limit:async()=>({success:true})}};
+ const response=await worker.fetch(new Request(origin+'/api/ask',{
+  method:'POST',headers:{Origin:origin,'Content-Type':'application/json'},
+  body:JSON.stringify({engine:'auto',question:'What does NIC mean?',history:[{q:'NIC?',a:'National Insurance contributions.'}]})
+ }),env);
+ assert.equal(response.status,200);
+ const result=await response.json();
+ assert.equal(outbound.mock.callCount(),0);
+ assert.match(result.answer,/^NIC stands for Net Ingredient Cost/);
+ for(const value of ['£38.03','£33,622,881.40','884,007','£36.04'])assert.ok(result.answer.includes(value));
+ assert.doesNotMatch(result.answer,/insurance|network|ICB/i);
+ assert.match(result.credit,/MEDVALUE/);
+ assert.deepEqual(result.sources,[]);
+});
+
+test('On-device definitions handle common variations without intercepting specific queries',()=>{
+ const {ask,reportDefinition}=require('./calculator');
+ for(const question of ['NIC?', 'What does N.I.C. stand for?', 'Explain NIC per item', 'What’s NIC here?', 'How is NIC per item calculated?', 'Define net ingredient cost']){
+  assert.match(ask(question).answer,/Net Ingredient Cost/,question);
+ }
+ assert.match(ask('What does ICB mean?').answer,/^ICB stands for Integrated Care Board/);
+ assert.match(ask('What does NIC per tablet mean?').answer,/£1.3068/);
+ assert.match(ask('What is a prescription item?').answer,/product listed/);
+ assert.match(ask('NIC vs actual cost').answer,/£36.04/);
+ for(const q of ['What does NIC mean in computing?', 'NIC in payroll', 'NIC per item in Surrey', 'What is NIC for Forxiga 5 mg?', 'Which ICB has the highest NIC per item?', 'Latest NIC rates', 'What does NIC mean and what is the most expensive board?']){
+  assert.equal(reportDefinition(q),null,q);
+ }
+ assert.equal(ask('NIC per item in Surrey').b.code,'QXU');
+});
+
+test('Explicit providers receive the report definition, and web searches use prescribing context',async t=>{
+ const calls=[];
+ t.mock.method(global,'fetch',async(url,opt)=>{
+  const body=JSON.parse(opt.body);
+  calls.push(url);
+  if(url.includes('langsearch')){
+   assert.match(body.query,/NHSBSA.*net ingredient cost/i);
+   return Response.json(reply);
+  }
+  assert.match(body.messages[0].content,/NIC stands for Net Ingredient Cost/);
+  assert.match(body.messages[0].content,/£38.03/);
+  return replyText('Net Ingredient Cost');
+ });
+ for(const engine of ['nvidia','openrouter','auto']){
+  const r=await answer(all,{engine,question:'What does NIC mean?',web:engine==='auto'},signal);
+  assert.match(r.credit,/MEDVALUE/);
+ }
+ assert.equal(calls.length,4);
+ assert.equal(calls[0],direct);
+ assert.match(calls[1],/openrouter/);
+ assert.match(calls[2],/langsearch/);
+});

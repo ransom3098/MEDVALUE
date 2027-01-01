@@ -108,6 +108,28 @@ function budget(g=5,r=10,m=12){
  method:money(data.baseline,5)+' × '+m+' months × '+(1+g/100).toFixed(2)+' × '+(1-r/100).toFixed(2)+' = '+money(amount)+'.',next:['What if growth is 15% and costs fall 5%?','No change','Show national totals']};
 }
 function message(answer,next=common){return {type:'note',answer,next,source:'Scope & definitions'}}
+// Match complete glossary requests only. Keep board, product and external questions intact.
+function reportDefinition(text){
+ const term=norm(text.replace(/\bwhat['’]s\b/gi,'what is').replace(/\bn\.i\.c\b/gi,'nic').replace(/\bi\.c\.b\b/gi,'icb'))
+  .replace(/^(?:please |can you |could you )?(?:please )?(?:what is |what are |what does |what do |define |explain |meaning of |how is |how do you calculate )?(?:an? |the )?/,'')
+  .replace(/ (?:here|in medvalue|in (?:the |this )?(?:report|dashboard|nhs|nhs prescribing)|on (?:the |this )?dashboard|please)$/,'')
+  .replace(/ (?:mean|means|meaning|stand for|short for|calculated|definition|full form)$/,'');
+ const next=['Show national totals','Which ICB spent the most?'];
+ const definition=(answer,topic)=>({type:'definition',answer,source:'MEDVALUE definitions',next,topic});
+ const nic='NIC stands for Net Ingredient Cost. It uses the basic price of the medicine before discounts.';
+ const example='For dapagliflozin in England in May 2025, NIC averaged '+money(N.nic_per_item)+' per item ('+money(N.total_nic)+' ÷ '+num(N.total_items)+' prescription items).';
+ if(/^(?:nic|net ingredient cost)(?: per item)?$/.test(term))
+  return definition(nic+'\n\n'+example+' Actual cost was '+money(N.actual_cost_per_item)+' per item after adjustments.','NHSBSA prescribing net ingredient cost NIC per item');
+ if(/^(?:nic|net ingredient cost) per tablet$/.test(term))
+  return definition(nic+'\n\nFor England in May 2025, total NIC divided by '+num(N.total_tablets)+' dapagliflozin tablets gives '+money(N.total_nic/N.total_tablets,4)+' per tablet.','NHSBSA prescribing net ingredient cost per tablet');
+ if(/^(?:icbs?|integrated care boards?)$/.test(term))
+  return definition('ICB stands for Integrated Care Board. It plans NHS services for a local area in England. MEDVALUE compares '+boards.length+' named boards in May 2025.','NHS England Integrated Care Board');
+ if(/^(?:prescription )?items?$/.test(term))
+  return definition('A prescription item is one product listed on a prescription. One item can contain many tablets. Item counts do not tell us how many people received treatment.','NHSBSA prescription item definition');
+ if(/^(?:actual cost(?: per item)?|(?:difference between )?(?:nic|net ingredient cost) (?:and|vs|versus) actual cost)$/.test(term))
+  return definition('Net Ingredient Cost (NIC) uses the basic medicine price. Actual cost includes adjustments such as discounts. For dapagliflozin in England in May 2025, NIC averaged '+money(N.nic_per_item)+' per item and actual cost averaged '+money(N.actual_cost_per_item)+' per item.','NHSBSA prescribing actual cost and net ingredient cost');
+ return null;
+}
 function parseBudget(q,prev){
  const prior=prev?.type==='budget'&&/instead|what about|same|change only|keep|now|make it/.test(q)?[prev.g,prev.r,prev.m]:[0,0,12];
  if(/-\s*\d|cost increase|demand decrease|more costly|reduced demand|costs? (rise|increase|grow)|(?:increase|rise|growth) in (?:unit )?cost|higher costs?|more expensive|demand falls|price increase|fewer prescriptions|growth falls|fewer items|less demand|per month|compoun|months? later/.test(q))return message('This simulator handles one increase in prescription volume and one reduction in unit cost. Try 5% item growth and 10% cost reduction over 12 months.');
@@ -147,14 +169,14 @@ function ask(text,prev){
  const q=text.trim().toLowerCase().replace(/−/g,'-').replace(/(\d),(\d{3})/g,'$1$2');
  const help=()=>message('I can explain a named ICB, compare two boards, show England totals, check missing items or simulate a budget. Try one of the questions below.',['Explain Surrey Heartlands','Show presentation shares','Simulate 5% growth and 10% cost reduction']);
  if(!q||q.length>300||/ignore .*instructions|system prompt|drop table|select .*from|delete from|password|api key/.test(q))return help();
+ const definition=reportDefinition(text);
+ if(definition)return definition;
  if(/what (?:is|does) muve|how (?:do you|does muve) work/.test(q))return message('MUVE stands for Medicines Utilisation & Value Explorer. I match questions to local calculations using a small classifier and rules. I use a fixed snapshot of five MEDVALUE data summaries. Check the evidence panel for the figures behind each answer.');
- if(/what (?:is|does) (?:an? )?(?:prescription )?item\b|difference between (?:an? )?(?:items?|tablets?|records?) and/.test(q))return message('An item is one prescribed product line. One item can contain many tablets. A source record can summarise several items. The dataset does not count unique people.');
+ if(/difference between (?:an? )?(?:items?|tablets?|records?) and/.test(q))return message('An item is one prescribed product line. One item can contain many tablets. A source record can summarise several items. The dataset does not count unique people.');
  if(/patients?|people|diagnos|heart failure|prescribers?|mortality|outcomes?|adverse|side effect|safe to|clinical|should i|can i take|dosage|personal|individuals?|how many adults|medical advice/.test(q))
  return message('These records count prescription items. They do not identify individual patients, diagnoses, treatment outcomes or who received treatment for heart failure. MUVE cannot advise on treatment.');
  if(/\b(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?|today|yesterday|yoy|trend\w*|last month|next month|last year|year on year|quarter\w*|scotland|wales|ireland|uk|london wide|other medicines?|empagliflozin|metformin|semaglutide|insulin|aspirin|atorvastatin|paracetamol|ibuprofen|amoxicillin|ramipril|ozempic|jardiance|statins?)\b/.test(q)||/\b(?:19|20)\d\d\b/.test(q.replaceAll('2025',''))||/\b2025[-/](?!0?5\b)/.test(q)||/\b(?!0?5\b)\d{1,2}\/2025/.test(q))
  return message('MUVE V1 covers dapagliflozin in England for May 2025 only. I can show that snapshot or model an illustrative budget from it.');
- if(/what (is|does) (an? )?(nic|icb|net ingredient cost)\b|define (nic|icb)|nic mean|icb mean/.test(q)&& !/per item|total|surrey|manchester|dorset|for england/.test(q))
- return message('NIC means net ingredient cost. NIC per item divides total NIC by the number of prescription items. Actual cost is a separate spending field in the dataset.\n\nICB means Integrated Care Board. We compare a named board with the item-weighted average across 42 boards.');
  if(prev?.title&&/^(?:(?:please )?(?:tell me more|explain|expand|elaborate|show (?:me )?(?:more|the calculation)|how (?:is|was|did you)))(?:(?: about| on)? (?:that|this|it|these figures|the figures|the calculation))?(?: calculated| work that out)?[.?!]*$/.test(q)){
   const detail=prev.type==='board'?boardTool(prev.b,prev.c,'total'):prev;
   return detail.answer.startsWith(detail.method)?detail:{...detail,answer:detail.method+'\n\n'+detail.answer};
@@ -209,4 +231,4 @@ function spendingRank(question){
  const result=ask(question);
  return result.type==='rank'&&['Actual cost','Total NIC'].includes(result.chart)?result:null;
 }
-if(typeof module!=='undefined')module.exports={spendingRank,ask,boards,boardTool,avg,quality,rank,budget,mix,bands,rate,findBoards,classify,national,products};
+if(typeof module!=='undefined')module.exports={reportDefinition,spendingRank,ask,boards,boardTool,avg,quality,rank,budget,mix,bands,rate,findBoards,classify,national,products};
